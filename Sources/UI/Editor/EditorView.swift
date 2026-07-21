@@ -45,7 +45,7 @@ struct EditorView: View {
 
       FormatToolbarView(vm: vm)
       Divider()
-      BlockListView(vm: vm)
+      DocumentEditorView(vm: vm)
     }
     .inspector(isPresented: $vm.metaPanelShown) {
       MetaPanelView(vm: vm)
@@ -58,7 +58,6 @@ struct EditorView: View {
       vm.dropImages(urls)
       return true
     }
-    .focusedSceneValue(\.editorVM, vm)
     .frame(minWidth: 720, minHeight: 480)
   }
 }

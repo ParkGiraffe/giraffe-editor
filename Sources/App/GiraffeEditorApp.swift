@@ -11,8 +11,5 @@ struct GiraffeEditorApp: App {
     WindowGroup {
       RootView()
     }
-    .commands {
-      EditorCommands()
-    }
   }
 }

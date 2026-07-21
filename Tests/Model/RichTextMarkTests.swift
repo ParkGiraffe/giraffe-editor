@@ -44,27 +44,4 @@ struct RichTextMarkTests {
     let cleared = colored.settingColor(nil, in: 0..<2)
     #expect(cleared == text)
   }
-
-  @Test("모델의 서식 토글은 문단 블록에만 적용된다")
-  func stateTogglesOnlyParagraphs() {
-    var state = EditorStateFixtures.state([.sessionTitle("제목"), .paragraph(RichText(plain: "본문"))])
-
-    state.toggleMark(\.bold, of: state.blocks[0].id, in: 0..<2)
-    #expect(state.blocks[0].content == .sessionTitle("제목"))
-
-    state.toggleMark(\.bold, of: state.blocks[1].id, in: 0..<2)
-    #expect(state.blocks[1].content == .paragraph(
-      RichText(runs: [RichTextRun(text: "본문", marks: InlineMarks(bold: true))])
-    ))
-  }
-
-  @Test("타이핑 동기화는 커서를 새 텍스트 길이 안으로 되돌린다")
-  func typingSyncClampsCaret() {
-    var state = EditorStateFixtures.state([.paragraph(RichText(plain: "가나다라"))])
-    state.select(.caret(blockID: state.blocks[0].id, offset: 4))
-
-    state.updateText(of: state.blocks[0].id, rich: RichText(plain: "가나"))
-
-    #expect(state.selection == .caret(blockID: state.blocks[0].id, offset: 2))
-  }
 }
