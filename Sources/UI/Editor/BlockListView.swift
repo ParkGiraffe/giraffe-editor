@@ -28,7 +28,8 @@ struct BlockListView: View {
         }
       }
       .onChange(of: vm.blockSelectionID) { _, id in
-        if let id { focusedBlock = id }
+        guard let id, !vm.isTextBlock(id) else { return }
+        focusedBlock = id
       }
       .onChange(of: vm.focusEpoch) { _, _ in
         guard let target = vm.selectedBlockID else { return }

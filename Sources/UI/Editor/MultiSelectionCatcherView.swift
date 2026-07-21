@@ -14,6 +14,11 @@ struct MultiSelectionCatcherView: View {
       .onCopyCommand {
         [NSItemProvider(object: vm.selectedMarkdown() as NSString)]
       }
+      .onCutCommand {
+        let markdown = vm.selectedMarkdown()
+        vm.backspaceOnCurrentSelection()
+        return [NSItemProvider(object: markdown as NSString)]
+      }
       .onKeyPress(.escape) {
         vm.dismissBlockSelection()
         return .handled

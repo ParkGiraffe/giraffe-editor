@@ -65,6 +65,10 @@ extension EditorViewModel {
     state.isSelected(id)
   }
 
+  func isTextBlock(_ id: UUID) -> Bool {
+    state.blocks.first { $0.id == id }?.content.isText == true
+  }
+
   var caretOffset: Int {
     guard case .caret(_, let offset) = state.selection else { return 0 }
     return offset
