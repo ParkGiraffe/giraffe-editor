@@ -82,4 +82,20 @@ struct ScriptMdTests {
       .divider,
     ])
   }
+
+  @Test("엔터로 만든 빈 문단은 백슬래시 줄로 저장되고 되살아난다")
+  func emptyParagraphsRoundTrip() {
+    let blocks: [Block] = [
+      .paragraph(RichText(plain: "위")),
+      .paragraph(.empty),
+      .paragraph(.empty),
+      .paragraph(RichText(plain: "아래")),
+    ]
+
+    let markdown = ScriptMdSerializer.serializeBody(blocks)
+    #expect(markdown == "위\n\n\\\n\n\\\n\n아래")
+
+    let restored = ScriptMdParser.parseBody(markdown)
+    #expect(restored.map(\.content) == blocks.map(\.content))
+  }
 }

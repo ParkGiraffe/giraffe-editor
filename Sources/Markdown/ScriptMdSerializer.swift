@@ -23,7 +23,9 @@ private extension ScriptMdSerializer {
   static func serializeBlock(_ block: Block) -> String {
     switch block.content {
     case .paragraph(let text):
-      InlineMarkCodec.serialize(text).replacingOccurrences(of: "\n", with: "\\\n")
+      text.isEmpty
+        ? "\\"
+        : InlineMarkCodec.serialize(text).replacingOccurrences(of: "\n", with: "\\\n")
     case .sessionTitle(let text):
       "## \(text)"
     case .subTitle(let text):

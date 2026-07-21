@@ -51,6 +51,8 @@ private extension ScriptMdParser {
 
       if line.isEmpty {
         continue
+      } else if line == "\\" {
+        blocks.append(.paragraph(.empty))
       } else if line == "---" {
         blocks.append(.divider())
       } else if line.hasPrefix("## ") {
