@@ -50,12 +50,12 @@ struct TextBlockView: NSViewRepresentable {
     case .paragraph(let text):
       let viewText = RichTextBridge.richText(from: view.attributedString())
       if kindChanged || viewText != text {
-        replaceContent(of: view, with: RichTextBridge.attributedString(from: text))
+        replaceContent(of: view, with: RichTextBridge.attributedString(from: text), coordinator: coordinator)
         view.typingAttributes = RichTextBridge.attributes(for: .none)
       }
     case .sessionTitle(let text), .subTitle(let text):
       if kindChanged || view.string != text {
-        replaceContent(of: view, with: RichTextBridge.attributedTitle(text, kind: kind))
+        replaceContent(of: view, with: RichTextBridge.attributedTitle(text, kind: kind), coordinator: coordinator)
         view.typingAttributes = BlockTextStyle.baseAttributes(for: kind)
       }
     case .divider, .photo:
@@ -67,7 +67,12 @@ struct TextBlockView: NSViewRepresentable {
 }
 
 private extension TextBlockView {
-  func replaceContent(of view: BlockNSTextView, with attributed: NSAttributedString) {
+  func replaceContent(
+    of view: BlockNSTextView, with attributed: NSAttributedString, coordinator: Coordinator
+  ) {
+    coordinator.isProgrammaticUpdate = true
+    defer { coordinator.isProgrammaticUpdate = false }
+
     let selected = view.selectedRange()
     view.textStorage?.setAttributedString(attributed)
 
@@ -106,6 +111,7 @@ extension TextBlockView {
     var kind: BlockTextKind?
     var lastFocusEpoch = -1
     var pendingFocus: (epoch: Int, range: NSRange)?
+    var isProgrammaticUpdate = false
 
     init(vm: EditorViewModel, blockID: UUID) {
       self.vm = vm
@@ -128,7 +134,7 @@ extension TextBlockView {
     }
 
     func textDidChange(_ notification: Notification) {
-      guard let view = notification.object as? BlockNSTextView else { return }
+      guard !isProgrammaticUpdate, let view = notification.object as? BlockNSTextView else { return }
 
       if kind == .paragraph {
         let rich = RichTextBridge.richText(from: view.attributedString())
@@ -142,7 +148,8 @@ extension TextBlockView {
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
-      guard let view = notification.object as? BlockNSTextView,
+      guard !isProgrammaticUpdate,
+            let view = notification.object as? BlockNSTextView,
             view.window?.firstResponder == view
       else { return }
 
@@ -169,11 +176,11 @@ extension TextBlockView {
 
       case #selector(NSResponder.moveUp(_:)):
         guard selected.location == 0 else { return false }
-        return vm.focusAdjacentText(from: blockID, direction: .previous)
+        return vm.moveSelection(from: blockID, direction: .previous)
 
       case #selector(NSResponder.moveDown(_:)):
         guard selected.location == (textView.string as NSString).length else { return false }
-        return vm.focusAdjacentText(from: blockID, direction: .next)
+        return vm.moveSelection(from: blockID, direction: .next)
 
       default:
         return false

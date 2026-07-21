@@ -56,6 +56,16 @@ private extension BlockRowView {
       .focusable()
       .focused(focus, equals: block.id)
       .onDeleteCommand { vm.backspaceOnBlock(block.id) }
+      .onMoveCommand { direction in
+        switch direction {
+        case .up, .left:
+          vm.moveSelection(from: block.id, direction: .previous)
+        case .down, .right:
+          vm.moveSelection(from: block.id, direction: .next)
+        @unknown default:
+          break
+        }
+      }
       .onKeyPress(.return) {
         vm.newlineAfterBlock(block.id)
         return .handled

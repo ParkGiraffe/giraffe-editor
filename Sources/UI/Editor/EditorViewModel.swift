@@ -133,17 +133,21 @@ extension EditorViewModel {
     case next
   }
 
-  func focusAdjacentText(from id: UUID, direction: FocusDirection) -> Bool {
+  @discardableResult
+  func moveSelection(from id: UUID, direction: FocusDirection) -> Bool {
     guard let index = state.blocks.firstIndex(where: { $0.id == id }) else { return false }
 
-    let candidates = direction == .previous
-      ? Array(state.blocks[..<index].reversed())
-      : Array(state.blocks[(index + 1)...])
-    guard let target = candidates.first(where: { $0.content.isText }) else { return false }
+    let targetIndex = direction == .previous ? index - 1 : index + 1
+    guard state.blocks.indices.contains(targetIndex) else { return false }
+    let target = state.blocks[targetIndex]
 
     apply {
-      let offset = direction == .previous ? target.content.textLength : 0
-      $0.select(.caret(blockID: target.id, offset: offset))
+      if target.content.isText {
+        let offset = direction == .previous ? target.content.textLength : 0
+        $0.select(.caret(blockID: target.id, offset: offset))
+      } else {
+        $0.select(.block(blockID: target.id))
+      }
     }
     return true
   }
