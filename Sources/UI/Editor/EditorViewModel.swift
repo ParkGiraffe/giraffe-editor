@@ -31,6 +31,13 @@ extension EditorViewModel {
     return id
   }
 
+  var selectedBlockID: UUID? {
+    switch state.selection {
+    case .caret(let id, _): id
+    case .block(let id): id
+    }
+  }
+
   var caretOffset: Int {
     guard case .caret(_, let offset) = state.selection else { return 0 }
     return offset
@@ -131,6 +138,24 @@ extension EditorViewModel {
   enum FocusDirection {
     case previous
     case next
+  }
+
+  enum DocumentEdge {
+    case start
+    case end
+  }
+
+  func moveToDocumentEdge(_ edge: DocumentEdge) {
+    guard let target = edge == .start ? state.blocks.first : state.blocks.last else { return }
+
+    apply {
+      if target.content.isText {
+        let offset = edge == .start ? 0 : target.content.textLength
+        $0.select(.caret(blockID: target.id, offset: offset))
+      } else {
+        $0.select(.block(blockID: target.id))
+      }
+    }
   }
 
   @discardableResult

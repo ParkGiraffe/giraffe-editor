@@ -5,23 +5,30 @@ struct BlockListView: View {
   @FocusState private var focusedBlock: UUID?
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 8) {
-        ForEach(vm.state.blocks) { block in
-          BlockRowView(block: block, vm: vm, focus: $focusedBlock)
-        }
+    ScrollViewReader { proxy in
+      ScrollView {
+        VStack(alignment: .leading, spacing: 8) {
+          ForEach(vm.state.blocks) { block in
+            BlockRowView(block: block, vm: vm, focus: $focusedBlock)
+              .id(block.id)
+          }
 
-        Color.clear
-          .frame(height: 140)
-          .frame(maxWidth: .infinity)
-          .contentShape(Rectangle())
-          .onTapGesture { vm.appendParagraphAtTail() }
+          Color.clear
+            .frame(height: 140)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+            .onTapGesture { vm.appendParagraphAtTail() }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
       }
-      .padding(24)
-      .frame(maxWidth: .infinity, alignment: .leading)
-    }
-    .onChange(of: vm.blockSelectionID) { _, id in
-      if let id { focusedBlock = id }
+      .onChange(of: vm.blockSelectionID) { _, id in
+        if let id { focusedBlock = id }
+      }
+      .onChange(of: vm.focusEpoch) { _, _ in
+        guard let target = vm.selectedBlockID else { return }
+        proxy.scrollTo(target, anchor: .center)
+      }
     }
   }
 }

@@ -182,6 +182,14 @@ extension TextBlockView {
         guard selected.location == (textView.string as NSString).length else { return false }
         return vm.moveSelection(from: blockID, direction: .next)
 
+      case #selector(NSResponder.moveToBeginningOfDocument(_:)):
+        vm.moveToDocumentEdge(.start)
+        return true
+
+      case #selector(NSResponder.moveToEndOfDocument(_:)):
+        vm.moveToDocumentEdge(.end)
+        return true
+
       default:
         return false
       }

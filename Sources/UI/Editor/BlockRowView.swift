@@ -70,5 +70,18 @@ private extension BlockRowView {
         vm.newlineAfterBlock(block.id)
         return .handled
       }
+      .onKeyPress { press in
+        guard press.modifiers.contains(.command) else { return .ignored }
+        switch press.key {
+        case .upArrow:
+          vm.moveToDocumentEdge(.start)
+          return .handled
+        case .downArrow:
+          vm.moveToDocumentEdge(.end)
+          return .handled
+        default:
+          return .ignored
+        }
+      }
   }
 }
