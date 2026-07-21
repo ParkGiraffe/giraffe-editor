@@ -1,0 +1,35 @@
+name: GiraffeEditor
+options:
+  bundleIdPrefix: com.parkgiraffe
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+targets:
+  GiraffeEditor:
+    type: application
+    platform: macOS
+    sources: [Sources]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.parkgiraffe.GiraffeEditor
+        CODE_SIGN_IDENTITY: "-"
+  GiraffeEditorTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests]
+    dependencies:
+      - target: GiraffeEditor
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  GiraffeEditor:
+    build:
+      targets:
+        GiraffeEditor: all
+    test:
+      targets: [GiraffeEditorTests]
