@@ -3,6 +3,12 @@ import AppKit
 final class BlockNSTextView: NSTextView {
   var onKeyCommand: ((String) -> Bool)?
   var onPasteImage: (() -> Bool)?
+  var onDidMoveToWindow: (() -> Void)?
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    onDidMoveToWindow?()
+  }
 
   override var intrinsicContentSize: NSSize {
     guard let container = textContainer, let manager = layoutManager else { return .zero }

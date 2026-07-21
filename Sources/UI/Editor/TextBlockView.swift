@@ -33,6 +33,10 @@ struct TextBlockView: NSViewRepresentable {
     view.onPasteImage = { [weak vm] in
       vm?.pasteImageFromPasteboard() ?? false
     }
+    view.onDidMoveToWindow = { [weak coordinator = context.coordinator, weak view] in
+      guard let view else { return }
+      coordinator?.applyPendingFocus(to: view)
+    }
     return view
   }
 
@@ -78,7 +82,6 @@ private extension TextBlockView {
           coordinator.lastFocusEpoch != vm.focusEpoch
     else { return }
 
-    coordinator.lastFocusEpoch = vm.focusEpoch
     let range: NSRange
     if let selection = vm.textSelection, selection.blockID == block.id, !selection.range.isEmpty {
       let lower = view.string.utf16Offset(ofChar: selection.range.lowerBound)
@@ -88,9 +91,9 @@ private extension TextBlockView {
       range = NSRange(location: view.string.utf16Offset(ofChar: offset), length: 0)
     }
 
+    coordinator.pendingFocus = (epoch: vm.focusEpoch, range: range)
     DispatchQueue.main.async {
-      view.window?.makeFirstResponder(view)
-      view.setSelectedRange(range)
+      coordinator.applyPendingFocus(to: view)
     }
   }
 }
@@ -102,10 +105,26 @@ extension TextBlockView {
     let blockID: UUID
     var kind: BlockTextKind?
     var lastFocusEpoch = -1
+    var pendingFocus: (epoch: Int, range: NSRange)?
 
     init(vm: EditorViewModel, blockID: UUID) {
       self.vm = vm
       self.blockID = blockID
+    }
+
+    func applyPendingFocus(to view: BlockNSTextView) {
+      guard let pending = pendingFocus, lastFocusEpoch != pending.epoch else { return }
+      guard let window = view.window else { return }
+
+      lastFocusEpoch = pending.epoch
+      pendingFocus = nil
+      window.makeFirstResponder(view)
+
+      let limit = (view.string as NSString).length
+      let location = min(pending.range.location, limit)
+      view.setSelectedRange(
+        NSRange(location: location, length: min(pending.range.length, limit - location))
+      )
     }
 
     func textDidChange(_ notification: Notification) {
