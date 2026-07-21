@@ -70,6 +70,15 @@ extension DocumentEditorView {
       textView.onPasteImage = { [weak self] in
         self?.pasteImageFromPasteboard() ?? false
       }
+      textView.onCopyRich = { [weak self] in
+        self?.copySelectionAsMarkdown() ?? false
+      }
+      textView.onCutRich = { [weak self] in
+        self?.cutSelectionAsMarkdown() ?? false
+      }
+      textView.onPasteRich = { [weak self] in
+        self?.pasteMarkdownIfAvailable() ?? false
+      }
     }
 
     func textDidChange(_ notification: Notification) {
@@ -193,6 +202,54 @@ private extension DocumentEditorView.Coordinator {
   static let imageExtensions: Set<String> = [
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "heic", "tiff",
   ]
+
+  static let markdownType = NSPasteboard.PasteboardType("com.parkgiraffe.giraffe-editor.markdown")
+  static let sourceFolderType = NSPasteboard.PasteboardType("com.parkgiraffe.giraffe-editor.source-folder")
+
+  func copySelectionAsMarkdown() -> Bool {
+    guard let textView, textView.selectedRange().length > 0 else { return false }
+
+    let selection = textView.attributedString().attributedSubstring(from: textView.selectedRange())
+    let markdown = ScriptMdSerializer.serializeBody(DocumentBridge.blocks(from: selection))
+    let plain = selection.string.replacingOccurrences(of: DocumentBridge.lineBreak, with: "\n")
+
+    let pasteboard = NSPasteboard.general
+    pasteboard.clearContents()
+    pasteboard.declareTypes([Self.markdownType, Self.sourceFolderType, .string], owner: nil)
+    pasteboard.setString(markdown, forType: Self.markdownType)
+    pasteboard.setString(vm.draft.folder.path, forType: Self.sourceFolderType)
+    pasteboard.setString(plain, forType: .string)
+    return true
+  }
+
+  func cutSelectionAsMarkdown() -> Bool {
+    guard let textView, copySelectionAsMarkdown() else { return false }
+
+    let range = textView.selectedRange()
+    guard textView.shouldChangeText(in: range, replacementString: "") else { return true }
+    textView.textStorage?.replaceCharacters(in: range, with: "")
+    textView.didChangeText()
+    textView.setSelectedRange(NSRange(location: range.location, length: 0))
+    textView.typingAttributes = DocumentBridge.bodyAttributes(marks: .none)
+    return true
+  }
+
+  func pasteMarkdownIfAvailable() -> Bool {
+    guard let textView,
+          let markdown = NSPasteboard.general.string(forType: Self.markdownType)
+    else { return false }
+
+    let sourceFolder = NSPasteboard.general.string(forType: Self.sourceFolderType)
+    let blocks = ScriptMdParser.parseBody(markdown).map { importPhotoIfMissing($0, from: sourceFolder) }
+    let content = DocumentBridge.attributedDocument(from: blocks, draftFolder: vm.draft.folder)
+    let range = textView.selectedRange()
+
+    guard textView.shouldChangeText(in: range, replacementString: content.string) else { return true }
+    textView.textStorage?.replaceCharacters(in: range, with: content)
+    textView.didChangeText()
+    textView.setSelectedRange(NSRange(location: range.location + content.length, length: 0))
+    return true
+  }
 
   func handleKeyCommand(_ characters: String) -> Bool {
     switch characters {
@@ -413,5 +470,20 @@ private extension DocumentEditorView.Coordinator {
     guard let rel = try? ImageStore(draftFolder: vm.draft.folder).save(data, fileExtension: "png")
     else { return }
     insertAttachmentParagraph(PhotoAttachment(rel: rel, alt: "", draftFolder: vm.draft.folder))
+  }
+
+  func importPhotoIfMissing(_ block: Block, from sourceFolder: String?) -> Block {
+    guard case .photo(let alt, let rel) = block.content,
+          !FileManager.default.fileExists(atPath: vm.draft.folder.appendingPathComponent(rel).path),
+          let sourceFolder
+    else { return block }
+
+    let sourceURL = URL(fileURLWithPath: sourceFolder).appendingPathComponent(rel)
+    guard let data = try? Data(contentsOf: sourceURL),
+          let imported = try? ImageStore(draftFolder: vm.draft.folder)
+            .save(data, fileExtension: sourceURL.pathExtension.lowercased())
+    else { return block }
+
+    return Block(id: block.id, content: .photo(alt: alt, rel: imported))
   }
 }

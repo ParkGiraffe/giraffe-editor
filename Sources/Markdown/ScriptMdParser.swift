@@ -7,6 +7,11 @@ enum ScriptMdParser {
     let blocks = parseBlocks(&lines)
     return ScriptDocument(frontmatter: frontmatter, title: title, blocks: blocks)
   }
+
+  static func parseBody(_ raw: String) -> [Block] {
+    var lines = raw.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")[...]
+    return parseBlocks(&lines)
+  }
 }
 
 private extension ScriptMdParser {

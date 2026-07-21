@@ -71,4 +71,15 @@ struct ScriptMdTests {
     #expect(document.title == nil)
     #expect(document.blocks.isEmpty)
   }
+
+  @Test("본문 전용 파싱은 구분선으로 시작해도 frontmatter로 먹지 않는다")
+  func bodyParsingKeepsLeadingDivider() {
+    let blocks = ScriptMdParser.parseBody("---\n\n본문\n\n---\n")
+
+    #expect(blocks.map(\.content) == [
+      .divider,
+      .paragraph(RichText(plain: "본문")),
+      .divider,
+    ])
+  }
 }
