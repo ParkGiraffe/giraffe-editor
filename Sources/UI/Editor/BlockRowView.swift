@@ -1,0 +1,64 @@
+import SwiftUI
+
+struct BlockRowView: View {
+  let block: Block
+  let vm: EditorViewModel
+  var focus: FocusState<UUID?>.Binding
+
+  var body: some View {
+    switch block.content {
+    case .paragraph:
+      textBlock
+        .popover(isPresented: slashShown, arrowEdge: .bottom) {
+          SlashMenuView(vm: vm)
+        }
+
+    case .sessionTitle:
+      VStack(alignment: .leading, spacing: 12) {
+        Rectangle()
+          .fill(Color.secondary.opacity(0.35))
+          .frame(height: 1.5)
+        textBlock
+      }
+      .padding(.top, 8)
+
+    case .subTitle:
+      textBlock
+
+    case .divider:
+      selectable(DividerBlockView(selected: vm.blockSelectionID == block.id))
+
+    case .photo(_, let rel):
+      selectable(PhotoBlockView(url: vm.draft.imageURL(rel: rel), selected: vm.blockSelectionID == block.id))
+    }
+  }
+}
+
+private extension BlockRowView {
+  var textBlock: some View {
+    TextBlockView(block: block, vm: vm)
+      .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  var slashShown: Binding<Bool> {
+    Binding(
+      get: { vm.slashMenuBlockID == block.id },
+      set: { shown in
+        if !shown { vm.slashMenuBlockID = nil }
+      }
+    )
+  }
+
+  func selectable(_ view: some View) -> some View {
+    view
+      .contentShape(Rectangle())
+      .onTapGesture { vm.selectBlock(block.id) }
+      .focusable()
+      .focused(focus, equals: block.id)
+      .onDeleteCommand { vm.backspaceOnBlock(block.id) }
+      .onKeyPress(.return) {
+        vm.newlineAfterBlock(block.id)
+        return .handled
+      }
+  }
+}

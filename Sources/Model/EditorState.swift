@@ -93,6 +93,35 @@ extension EditorState {
     insertBlock(Block.photo(alt: alt, rel: rel))
   }
 
+  mutating func toggleMark(_ keyPath: WritableKeyPath<InlineMarks, Bool>, of id: UUID, in range: Range<Int>) {
+    updateParagraph(of: id) { $0.togglingMark(keyPath, in: range) }
+  }
+
+  mutating func setColor(_ color: String?, of id: UUID, in range: Range<Int>) {
+    updateParagraph(of: id) { $0.settingColor(color, in: range) }
+  }
+
+  mutating func setLink(_ link: String?, of id: UUID, in range: Range<Int>) {
+    updateParagraph(of: id) { $0.settingLink(link, in: range) }
+  }
+
+  mutating func updateText(of id: UUID, rich text: RichText) {
+    guard let index = index(of: id), case .paragraph = blocks[index].content else { return }
+    blocks[index].content = .paragraph(text)
+    clampCaret(in: index)
+  }
+
+  mutating func updateText(of id: UUID, plain text: String) {
+    guard let index = index(of: id) else { return }
+
+    switch blocks[index].content {
+    case .sessionTitle: blocks[index].content = .sessionTitle(text)
+    case .subTitle: blocks[index].content = .subTitle(text)
+    case .paragraph, .divider, .photo: return
+    }
+    clampCaret(in: index)
+  }
+
   var isValid: Bool {
     !blocks.isEmpty && isValid(selection: selection)
   }
@@ -213,6 +242,17 @@ private extension EditorState {
     } else {
       insertParagraph(.empty, after: anchor + 1)
     }
+  }
+
+  mutating func updateParagraph(of id: UUID, _ transform: (RichText) -> RichText) {
+    guard let index = index(of: id), case .paragraph(let text) = blocks[index].content else { return }
+    blocks[index].content = .paragraph(transform(text))
+    clampCaret(in: index)
+  }
+
+  mutating func clampCaret(in index: Int) {
+    guard case .caret(let id, let offset) = selection, id == blocks[index].id else { return }
+    selection = .caret(blockID: id, offset: min(offset, blocks[index].content.textLength))
   }
 
   mutating func convertCaretBlock(_ convert: (BlockContent) -> BlockContent?) {

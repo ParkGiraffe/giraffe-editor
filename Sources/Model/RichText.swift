@@ -48,6 +48,42 @@ extension RichText {
     let (_, tail) = rest.split(at: 1)
     return head.appending(tail)
   }
+
+  func slice(_ range: Range<Int>) -> RichText {
+    let (_, fromLower) = split(at: range.lowerBound)
+    let (inner, _) = fromLower.split(at: range.count)
+    return inner
+  }
+
+  func replacing(_ range: Range<Int>, with replacement: RichText) -> RichText {
+    let (head, fromLower) = split(at: range.lowerBound)
+    let (_, tail) = fromLower.split(at: range.count)
+    return head.appending(replacement).appending(tail)
+  }
+
+  func togglingMark(_ keyPath: WritableKeyPath<InlineMarks, Bool>, in range: Range<Int>) -> RichText {
+    let target = slice(range)
+    let allOn = !target.runs.isEmpty && target.runs.allSatisfy { $0.marks[keyPath: keyPath] }
+    return replacing(range, with: target.settingMarks { $0[keyPath: keyPath] = !allOn })
+  }
+
+  func settingColor(_ color: String?, in range: Range<Int>) -> RichText {
+    replacing(range, with: slice(range).settingMarks { $0.color = color })
+  }
+
+  func settingLink(_ link: String?, in range: Range<Int>) -> RichText {
+    replacing(range, with: slice(range).settingMarks { $0.link = link })
+  }
+}
+
+private extension RichText {
+  func settingMarks(_ apply: (inout InlineMarks) -> Void) -> RichText {
+    RichText(runs: runs.map { run in
+      var updated = run
+      apply(&updated.marks)
+      return updated
+    })
+  }
 }
 
 private extension RichText {

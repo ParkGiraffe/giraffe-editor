@@ -4,8 +4,7 @@ import SwiftUI
 struct GiraffeEditorApp: App {
   var body: some Scene {
     WindowGroup {
-      Text("giraffe-editor")
-        .padding()
+      RootView()
     }
   }
 }
