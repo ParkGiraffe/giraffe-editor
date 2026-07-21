@@ -1,0 +1,74 @@
+import Testing
+@testable import GiraffeEditor
+
+@Suite("script.md 파싱과 직렬화")
+struct ScriptMdTests {
+  @Test("실물 초안 형식이 그대로 왕복된다")
+  func roundTripsRealDraft() {
+    let document = ScriptMdParser.parse(SampleDrafts.bugDiary)
+
+    #expect(ScriptMdSerializer.serialize(document) == SampleDrafts.bugDiary)
+  }
+
+  @Test("frontmatter 값은 원문 그대로 보존된다")
+  func keepsFrontmatterVerbatim() {
+    let document = ScriptMdParser.parse(SampleDrafts.bugDiary)
+
+    #expect(document.frontmatter == [
+      FrontmatterField(key: "title", value: "[버그일기] expo-video와 expo-audio의 안드로이드 미재생 문제"),
+      FrontmatterField(key: "category", value: "미정"),
+      FrontmatterField(key: "date", value: "2026-07-07"),
+    ])
+    #expect(document.title == "[버그일기] expo-video와 expo-audio의 안드로이드 미재생 문제")
+  }
+
+  @Test("본문이 블록 종류대로 읽힌다")
+  func readsBlockKinds() {
+    let document = ScriptMdParser.parse(SampleDrafts.bugDiary)
+
+    #expect(document.blocks.count == 10)
+    #expect(document.blocks[0].content == .subTitle("버그 발생일 : 2025년 10월 21일"))
+    #expect(document.blocks[1].content == .divider)
+    #expect(document.blocks[2].content == .sessionTitle("발생 경로"))
+    #expect(document.blocks[4].content == .paragraph(RichText(plain: "[[CODE-1]]")))
+    #expect(document.blocks[5].content == .photo(alt: "", rel: "images/01.png"))
+    #expect(document.blocks[8].content == .subTitle("Media3 공식문서 링크 : https://developer.android.com/media/media3?hl=ko"))
+  }
+
+  @Test("백슬래시 줄바꿈은 한 문단으로 합쳐진다")
+  func joinsBackslashLines() {
+    let document = ScriptMdParser.parse(SampleDrafts.bugDiary)
+    let joined = document.blocks[7].content.plainText
+
+    #expect(joined.hasPrefix("안드로이드 Media3"))
+    #expect(joined.components(separatedBy: "\n").count == 4)
+  }
+
+  @Test("전체가 굵은 한 줄은 소제목으로 읽힌다")
+  func wholeBoldLineIsSubTitle() {
+    let document = ScriptMdParser.parse("**한 줄**\n")
+
+    #expect(document.blocks.map(\.content) == [.subTitle("한 줄")])
+  }
+
+  @Test("샵 세 개 제목과 인용은 문단으로 보존된다")
+  func unknownLinesStayParagraphs() {
+    let raw = "### 소소제목\n\n> 인용\n"
+    let document = ScriptMdParser.parse(raw)
+
+    #expect(document.blocks.map(\.content) == [
+      .paragraph(RichText(plain: "### 소소제목")),
+      .paragraph(RichText(plain: "> 인용")),
+    ])
+    #expect(ScriptMdSerializer.serialize(document) == raw)
+  }
+
+  @Test("빈 문서는 빈 블록 목록이 된다")
+  func emptyDocumentHasNoBlocks() {
+    let document = ScriptMdParser.parse("")
+
+    #expect(document.frontmatter.isEmpty)
+    #expect(document.title == nil)
+    #expect(document.blocks.isEmpty)
+  }
+}
