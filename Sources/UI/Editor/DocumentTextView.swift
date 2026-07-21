@@ -6,6 +6,20 @@ final class DocumentTextView: NSTextView {
   var onPasteRich: (() -> Bool)?
   var onCopyRich: (() -> Bool)?
   var onCutRich: (() -> Bool)?
+  var onDropImages: (([URL]) -> Bool)?
+
+  override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+    if let urls = sender.draggingPasteboard.readObjects(
+      forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]
+    ) as? [URL], !urls.isEmpty {
+      let point = convert(sender.draggingLocation, from: nil)
+      setSelectedRange(NSRange(location: characterIndexForInsertion(at: point), length: 0))
+      if onDropImages?(urls) == true {
+        return true
+      }
+    }
+    return super.performDragOperation(sender)
+  }
 
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
     let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)

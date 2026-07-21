@@ -79,6 +79,16 @@ extension DocumentEditorView {
       textView.onPasteRich = { [weak self] in
         self?.pasteMarkdownIfAvailable() ?? false
       }
+      textView.onDropImages = { [weak self] urls in
+        self?.dropImages(urls) ?? false
+      }
+    }
+
+    func dropImages(_ urls: [URL]) -> Bool {
+      let images = urls.filter { Self.imageExtensions.contains($0.pathExtension.lowercased()) }
+      guard !images.isEmpty else { return false }
+      insertPhotos(urls: images)
+      return true
     }
 
     func textDidChange(_ notification: Notification) {
