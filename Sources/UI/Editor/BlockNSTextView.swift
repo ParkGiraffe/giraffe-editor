@@ -34,6 +34,10 @@ final class BlockNSTextView: NSTextView {
   }
 
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    guard window?.firstResponder == self else {
+      return super.performKeyEquivalent(with: event)
+    }
+
     let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
     if flags == .command || flags == [.command, .shift],
        let characters = event.charactersIgnoringModifiers,
