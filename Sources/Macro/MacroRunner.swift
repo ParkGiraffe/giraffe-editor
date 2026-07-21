@@ -12,36 +12,33 @@ final class MacroRunner {
   }
 
   static let defaultScriptPath =
-    "/Users/bag-yoseb/Desktop/Project/personal/giraffe-skills/blog/scripts/paste_to_naver.py"
+    "/Users/bag-yoseb/Desktop/Project/personal/tistory-to-naver-blog/upload_draft.py"
 
   private(set) var phase: Phase = .idle
   private(set) var outputLines: [String] = []
+  private(set) var draftName = ""
   private var process: Process?
 
   var scriptPath: String {
     UserDefaults.standard.string(forKey: "macroScriptPath") ?? Self.defaultScriptPath
   }
 
-  func run(draftFolder: URL) {
+  func run(draftFolder: URL, title: String) {
     guard phase != .running else { return }
     guard let python = PythonLocator.find() else {
       phase = .failed("python3를 찾을 수 없습니다")
       return
     }
     guard FileManager.default.fileExists(atPath: scriptPath) else {
-      phase = .failed("매크로 스크립트가 없습니다: \(scriptPath)")
+      phase = .failed("업로드 스크립트가 없습니다: \(scriptPath)")
       return
     }
 
+    draftName = draftFolder.lastPathComponent
     outputLines = []
     let process = Process()
     process.executableURL = URL(fileURLWithPath: python)
-    process.arguments = [
-      scriptPath,
-      draftFolder.path,
-      "--images", draftFolder.appendingPathComponent("images").path,
-      "--start", "5",
-    ]
+    process.arguments = [scriptPath, draftFolder.path, "--title", title]
 
     let pipe = Pipe()
     process.standardOutput = pipe

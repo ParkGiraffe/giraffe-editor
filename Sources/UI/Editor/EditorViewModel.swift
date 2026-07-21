@@ -70,7 +70,7 @@ extension EditorViewModel {
 
   func send() {
     saveNow()
-    macro.run(draftFolder: draft.folder)
+    macro.run(draftFolder: draft.folder, title: title)
   }
 
   func revealInFinder() {
