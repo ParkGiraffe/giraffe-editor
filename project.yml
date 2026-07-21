@@ -16,7 +16,9 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.parkgiraffe.GiraffeEditor
-        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "Apple Development"
+        DEVELOPMENT_TEAM: 92QF8N7377
   GiraffeEditorTests:
     type: bundle.unit-test
     platform: macOS

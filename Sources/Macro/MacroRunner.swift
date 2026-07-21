@@ -1,3 +1,5 @@
+import ApplicationServices
+import AppKit
 import Foundation
 import Observation
 
@@ -25,6 +27,10 @@ final class MacroRunner {
 
   func run(draftFolder: URL, title: String) {
     guard phase != .running else { return }
+    guard ensureAccessibilityPermission() else {
+      phase = .failed("손쉬운 사용 권한이 필요합니다. 시스템 설정에서 GiraffeEditor를 켠 뒤 앱을 재실행해 주세요")
+      return
+    }
     guard let python = PythonLocator.find() else {
       phase = .failed("python3를 찾을 수 없습니다")
       return
@@ -73,6 +79,17 @@ final class MacroRunner {
   func dismiss() {
     guard phase != .running else { return }
     phase = .idle
+  }
+
+  private func ensureAccessibilityPermission() -> Bool {
+    guard !AXIsProcessTrusted() else { return true }
+
+    let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+    _ = AXIsProcessTrustedWithOptions(options)
+    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+      NSWorkspace.shared.open(url)
+    }
+    return false
   }
 
   private func append(_ text: String) {
