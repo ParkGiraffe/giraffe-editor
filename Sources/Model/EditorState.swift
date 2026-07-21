@@ -26,6 +26,8 @@ extension EditorState {
     switch selection {
     case .all:
       clearAllBlocks()
+    case .blocks(let anchor, let head):
+      deleteRange(anchorID: anchor, headID: head)
     case .block(let id):
       deleteBlock(id)
     case .caret(let id, let offset):
@@ -38,10 +40,49 @@ extension EditorState {
     }
   }
 
+  mutating func extendSelection(_ direction: SelectionDirection) {
+    switch selection {
+    case .all:
+      return
+    case .caret(let id, _):
+      selection = .block(blockID: id)
+    case .block(let id):
+      guard let index = index(of: id) else { return }
+      let target = direction == .up ? index - 1 : index + 1
+      guard blocks.indices.contains(target) else { return }
+      selection = .blocks(anchorID: id, headID: blocks[target].id)
+    case .blocks(let anchor, let head):
+      guard let headIndex = index(of: head) else { return }
+      let target = direction == .up ? headIndex - 1 : headIndex + 1
+      guard blocks.indices.contains(target) else { return }
+      let newHead = blocks[target].id
+      selection = newHead == anchor
+        ? .block(blockID: anchor)
+        : .blocks(anchorID: anchor, headID: newHead)
+    }
+  }
+
+  func isSelected(_ id: UUID) -> Bool {
+    switch selection {
+    case .all:
+      return true
+    case .block(let selected):
+      return selected == id
+    case .blocks(let anchor, let head):
+      guard let a = index(of: anchor), let h = index(of: head), let i = index(of: id)
+      else { return false }
+      return (min(a, h)...max(a, h)).contains(i)
+    case .caret:
+      return false
+    }
+  }
+
   mutating func insertNewline() {
     switch selection {
     case .all:
       clearAllBlocks()
+    case .blocks(let anchor, let head):
+      deleteRange(anchorID: anchor, headID: head)
     case .block(let id):
       guard let index = index(of: id) else { return }
       insertParagraph(.empty, after: index)
@@ -142,6 +183,8 @@ private extension EditorState {
       return !blocks.isEmpty
     case .block(let id):
       return index(of: id) != nil
+    case .blocks(let anchor, let head):
+      return index(of: anchor) != nil && index(of: head) != nil
     case .caret(let id, let offset):
       guard let index = index(of: id), blocks[index].content.isText else { return false }
       return offset >= 0 && offset <= blocks[index].content.textLength
@@ -213,7 +256,17 @@ private extension EditorState {
   mutating func deleteBlock(_ id: UUID) {
     guard let index = index(of: id) else { return }
     blocks.remove(at: index)
+    selectAfterRemoval(at: index)
+  }
 
+  mutating func deleteRange(anchorID: UUID, headID: UUID) {
+    guard let anchor = index(of: anchorID), let head = index(of: headID) else { return }
+    let lower = min(anchor, head)
+    blocks.removeSubrange(lower...max(anchor, head))
+    selectAfterRemoval(at: lower)
+  }
+
+  mutating func selectAfterRemoval(at index: Int) {
     guard !blocks.isEmpty else {
       let empty = Block.paragraph(.empty)
       blocks = [empty]
@@ -243,7 +296,7 @@ private extension EditorState {
   mutating func insertBlock(_ block: Block) {
     let anchor: Int
     switch selection {
-    case .all:
+    case .all, .blocks:
       return
     case .caret(let id, _), .block(let id):
       guard let index = index(of: id) else { return }

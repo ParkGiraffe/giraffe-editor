@@ -16,6 +16,20 @@ final class BlockNSTextView: NSTextView {
     super.selectAll(sender)
   }
 
+  var onCopy: (() -> Bool)?
+
+  override func copy(_ sender: Any?) {
+    if onCopy?() == true { return }
+    super.copy(sender)
+  }
+
+  var onCut: (() -> Bool)?
+
+  override func cut(_ sender: Any?) {
+    if onCut?() == true { return }
+    super.cut(sender)
+  }
+
   override var intrinsicContentSize: NSSize {
     guard let container = textContainer, let manager = layoutManager else { return .zero }
     manager.ensureLayout(for: container)

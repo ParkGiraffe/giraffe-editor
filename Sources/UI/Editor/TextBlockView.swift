@@ -37,9 +37,14 @@ struct TextBlockView: NSViewRepresentable {
       guard let view else { return }
       coordinator?.applyPendingFocus(to: view)
     }
-    view.onSelectAll = { [weak coordinator = context.coordinator, weak view] in
-      guard let view else { return false }
-      return coordinator?.handleSelectAll(in: view) ?? false
+    view.onSelectAll = { [weak coordinator = context.coordinator] in
+      coordinator?.handleSelectAll() ?? false
+    }
+    view.onCopy = { [weak vm] in
+      vm?.copySelectedBlocks() ?? false
+    }
+    view.onCut = { [weak vm] in
+      vm?.cutSelectedBlocks() ?? false
     }
     return view
   }
@@ -169,13 +174,44 @@ extension TextBlockView {
 
       switch selector {
       case #selector(NSResponder.deleteBackward(_:)):
+        if vm.isBlockLevelSelection {
+          vm.backspaceOnCurrentSelection()
+          return true
+        }
         guard selected.location == 0, selected.length == 0 else { return false }
         vm.backspaceAtStart(of: blockID)
         return true
 
       case #selector(NSResponder.insertNewline(_:)):
+        if vm.isBlockLevelSelection {
+          vm.newlineOnCurrentSelection()
+          return true
+        }
         let offset = textView.string.charOffset(fromUTF16: selected.location)
         vm.insertNewline(at: blockID, offset: offset)
+        return true
+
+      case #selector(NSResponder.deleteForward(_:)):
+        if vm.isBlockLevelSelection {
+          vm.backspaceOnCurrentSelection()
+          return true
+        }
+        guard selected.length == 0,
+              selected.location == (textView.string as NSString).length
+        else { return false }
+        return vm.deleteForward(from: blockID)
+
+      case #selector(NSResponder.moveUpAndModifySelection(_:)):
+        vm.extendSelection(.up)
+        return true
+
+      case #selector(NSResponder.moveDownAndModifySelection(_:)):
+        vm.extendSelection(.down)
+        return true
+
+      case #selector(NSResponder.cancelOperation(_:)):
+        guard vm.isBlockLevelSelection else { return false }
+        vm.dismissBlockSelection()
         return true
 
       case #selector(NSResponder.moveUp(_:)):
@@ -229,11 +265,7 @@ extension TextBlockView {
       }
     }
 
-    func handleSelectAll(in view: BlockNSTextView) -> Bool {
-      let selected = view.selectedRange()
-      let full = NSRange(location: 0, length: (view.string as NSString).length)
-      guard selected == full else { return false }
-
+    func handleSelectAll() -> Bool {
       vm.selectAllBlocks()
       return true
     }

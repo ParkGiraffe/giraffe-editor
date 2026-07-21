@@ -9,7 +9,7 @@ struct BlockRowView: View {
     content
       .background(
         RoundedRectangle(cornerRadius: 4)
-          .fill(vm.isAllSelected ? Color.accentColor.opacity(0.15) : Color.clear)
+          .fill(vm.isRowHighlighted(block.id) ? Color.accentColor.opacity(0.15) : Color.clear)
       )
   }
 
@@ -64,7 +64,13 @@ private extension BlockRowView {
       .onTapGesture { vm.selectBlock(block.id) }
       .focusable()
       .focused(focus, equals: block.id)
-      .onDeleteCommand { vm.backspaceOnBlock(block.id) }
+      .onDeleteCommand {
+        if vm.hasMultiBlockSelection {
+          vm.backspaceOnCurrentSelection()
+        } else {
+          vm.backspaceOnBlock(block.id)
+        }
+      }
       .onMoveCommand { direction in
         switch direction {
         case .up, .left:
@@ -75,8 +81,25 @@ private extension BlockRowView {
           break
         }
       }
+      .onKeyPress { press in
+        guard press.modifiers.contains(.shift) else { return .ignored }
+        switch press.key {
+        case .upArrow:
+          vm.extendSelection(.up)
+          return .handled
+        case .downArrow:
+          vm.extendSelection(.down)
+          return .handled
+        default:
+          return .ignored
+        }
+      }
       .onKeyPress(.return) {
-        vm.newlineAfterBlock(block.id)
+        if vm.hasMultiBlockSelection {
+          vm.newlineOnCurrentSelection()
+        } else {
+          vm.newlineAfterBlock(block.id)
+        }
         return .handled
       }
       .onKeyPress { press in

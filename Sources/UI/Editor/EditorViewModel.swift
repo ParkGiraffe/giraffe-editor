@@ -38,12 +38,31 @@ extension EditorViewModel {
     switch state.selection {
     case .caret(let id, _): id
     case .block(let id): id
+    case .blocks(_, let head): head
     case .all: nil
     }
   }
 
   var isAllSelected: Bool {
     state.selection == .all
+  }
+
+  var hasMultiBlockSelection: Bool {
+    switch state.selection {
+    case .all, .blocks: true
+    case .caret, .block: false
+    }
+  }
+
+  var isBlockLevelSelection: Bool {
+    switch state.selection {
+    case .caret: false
+    case .all, .block, .blocks: true
+    }
+  }
+
+  func isRowHighlighted(_ id: UUID) -> Bool {
+    state.isSelected(id)
   }
 
   var caretOffset: Int {
@@ -152,24 +171,98 @@ extension EditorViewModel {
     apply { $0.select(.all) }
   }
 
-  func dismissAllSelection() {
-    guard isAllSelected, let first = state.blocks.first else { return }
+  func extendSelection(_ direction: SelectionDirection) {
+    apply { $0.extendSelection(direction) }
+  }
+
+  func backspaceOnCurrentSelection() {
+    guard isBlockLevelSelection else { return }
+    apply { $0.backspace() }
+  }
+
+  func newlineOnCurrentSelection() {
+    guard isBlockLevelSelection else { return }
+    apply { $0.insertNewline() }
+  }
+
+  func collapseRangeSelection() {
+    guard case .blocks(_, let head) = state.selection else {
+      if isAllSelected { dismissBlockSelection() }
+      return
+    }
+    apply { $0.select(.block(blockID: head)) }
+  }
+
+  func dismissBlockSelection() {
+    let targetID: UUID?
+    switch state.selection {
+    case .all: targetID = state.blocks.first?.id
+    case .blocks(let anchor, _): targetID = anchor
+    case .block(let id): targetID = id
+    case .caret: targetID = nil
+    }
+    guard let targetID, let target = state.blocks.first(where: { $0.id == targetID }) else { return }
+
     apply {
-      if first.content.isText {
-        $0.select(.caret(blockID: first.id, offset: 0))
+      if target.content.isText {
+        $0.select(.caret(blockID: target.id, offset: 0))
       } else {
-        $0.select(.block(blockID: first.id))
+        $0.select(.block(blockID: target.id))
       }
     }
   }
 
-  func deleteAllBlocks() {
-    guard isAllSelected else { return }
-    apply { $0.backspace() }
+  func selectedMarkdown() -> String {
+    switch state.selection {
+    case .all:
+      return ScriptMdSerializer.serializeBody(state.blocks)
+    case .blocks(let anchor, let head):
+      guard let a = state.blocks.firstIndex(where: { $0.id == anchor }),
+            let h = state.blocks.firstIndex(where: { $0.id == head })
+      else { return "" }
+      return ScriptMdSerializer.serializeBody(Array(state.blocks[min(a, h)...max(a, h)]))
+    case .block(let id):
+      guard let block = state.blocks.first(where: { $0.id == id }) else { return "" }
+      return ScriptMdSerializer.serializeBody([block])
+    case .caret:
+      return ""
+    }
   }
 
-  func allMarkdown() -> String {
-    ScriptMdSerializer.serializeBody(state.blocks)
+  @discardableResult
+  func copySelectedBlocks() -> Bool {
+    guard isBlockLevelSelection else { return false }
+    let markdown = selectedMarkdown()
+    guard !markdown.isEmpty else { return false }
+
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(markdown, forType: .string)
+    return true
+  }
+
+  @discardableResult
+  func cutSelectedBlocks() -> Bool {
+    guard copySelectedBlocks() else { return false }
+    backspaceOnCurrentSelection()
+    return true
+  }
+
+  @discardableResult
+  func deleteForward(from id: UUID) -> Bool {
+    guard let index = state.blocks.firstIndex(where: { $0.id == id }),
+          index + 1 < state.blocks.count
+    else { return false }
+
+    let next = state.blocks[index + 1]
+    apply {
+      if next.content.isText {
+        $0.select(.caret(blockID: next.id, offset: 0))
+        $0.backspace()
+      } else {
+        $0.select(.block(blockID: next.id))
+      }
+    }
+    return true
   }
 
   enum DocumentEdge {

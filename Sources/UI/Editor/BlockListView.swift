@@ -23,8 +23,8 @@ struct BlockListView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
       }
       .background {
-        if vm.isAllSelected {
-          AllSelectionCatcherView(vm: vm)
+        if vm.hasMultiBlockSelection {
+          MultiSelectionCatcherView(vm: vm)
         }
       }
       .onChange(of: vm.blockSelectionID) { _, id in
