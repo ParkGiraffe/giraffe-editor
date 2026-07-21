@@ -9,9 +9,14 @@ struct DocumentEditorView: NSViewRepresentable {
   }
 
   func makeNSView(context: Context) -> NSScrollView {
-    let textView = DocumentTextView(frame: .zero)
-    _ = textView.layoutManager
+    let storage = NSTextStorage()
+    let layoutManager = DocumentLayoutManager()
+    storage.addLayoutManager(layoutManager)
+    let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
+    container.widthTracksTextView = true
+    layoutManager.addTextContainer(container)
 
+    let textView = DocumentTextView(frame: .zero, textContainer: container)
     textView.isRichText = true
     textView.allowsUndo = true
     textView.isAutomaticQuoteSubstitutionEnabled = false

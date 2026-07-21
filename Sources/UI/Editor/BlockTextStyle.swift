@@ -12,14 +12,39 @@ enum BlockTextStyle {
   static let codeBackground = NSColor(hex: "#f2f3f5") ?? .lightGray
   static let codeForeground = NSColor(hex: "#d6336c") ?? .systemPink
 
+  static let bodyParagraphStyle: NSParagraphStyle = {
+    let style = NSMutableParagraphStyle()
+    style.paragraphSpacing = 4
+    return style
+  }()
+
+  static let sessionTitleParagraphStyle: NSParagraphStyle = {
+    let style = NSMutableParagraphStyle()
+    style.paragraphSpacingBefore = 26
+    style.paragraphSpacing = 8
+    return style
+  }()
+
+  static let subTitleParagraphStyle: NSParagraphStyle = {
+    let style = NSMutableParagraphStyle()
+    style.paragraphSpacingBefore = 14
+    style.paragraphSpacing = 4
+    return style
+  }()
+
   static func baseAttributes(for kind: BlockTextKind) -> [NSAttributedString.Key: Any] {
     switch kind {
     case .paragraph:
-      [.font: bodyFont, .foregroundColor: NSColor.labelColor]
+      [.font: bodyFont, .foregroundColor: NSColor.labelColor, .paragraphStyle: bodyParagraphStyle]
     case .sessionTitle:
-      [.font: sessionTitleFont, .foregroundColor: onHighlightText, .backgroundColor: highlightBackground]
+      [
+        .font: sessionTitleFont,
+        .foregroundColor: onHighlightText,
+        .backgroundColor: highlightBackground,
+        .paragraphStyle: sessionTitleParagraphStyle,
+      ]
     case .subTitle:
-      [.font: subTitleFont, .foregroundColor: NSColor.labelColor]
+      [.font: subTitleFont, .foregroundColor: NSColor.labelColor, .paragraphStyle: subTitleParagraphStyle]
     }
   }
 }

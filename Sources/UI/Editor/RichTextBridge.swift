@@ -39,6 +39,7 @@ enum RichTextBridge {
     var attributes: [NSAttributedString.Key: Any] = [
       .font: font,
       .foregroundColor: NSColor.labelColor,
+      .paragraphStyle: BlockTextStyle.bodyParagraphStyle,
       .giraffeMarks: marks,
     ]
     if marks.code {
