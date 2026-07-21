@@ -24,6 +24,8 @@ extension EditorState {
 
   mutating func backspace() {
     switch selection {
+    case .all:
+      clearAllBlocks()
     case .block(let id):
       deleteBlock(id)
     case .caret(let id, let offset):
@@ -38,6 +40,8 @@ extension EditorState {
 
   mutating func insertNewline() {
     switch selection {
+    case .all:
+      clearAllBlocks()
     case .block(let id):
       guard let index = index(of: id) else { return }
       insertParagraph(.empty, after: index)
@@ -134,12 +138,20 @@ private extension EditorState {
 
   func isValid(selection: EditorSelection) -> Bool {
     switch selection {
+    case .all:
+      return !blocks.isEmpty
     case .block(let id):
       return index(of: id) != nil
     case .caret(let id, let offset):
       guard let index = index(of: id), blocks[index].content.isText else { return false }
       return offset >= 0 && offset <= blocks[index].content.textLength
     }
+  }
+
+  mutating func clearAllBlocks() {
+    let empty = Block.paragraph(.empty)
+    blocks = [empty]
+    selection = .caret(blockID: empty.id, offset: 0)
   }
 
   mutating func deleteCharacter(in index: Int, before offset: Int) {
@@ -231,6 +243,8 @@ private extension EditorState {
   mutating func insertBlock(_ block: Block) {
     let anchor: Int
     switch selection {
+    case .all:
+      return
     case .caret(let id, _), .block(let id):
       guard let index = index(of: id) else { return }
       anchor = index

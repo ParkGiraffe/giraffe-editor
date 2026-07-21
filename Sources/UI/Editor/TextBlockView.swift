@@ -15,7 +15,7 @@ struct TextBlockView: NSViewRepresentable {
 
     view.delegate = context.coordinator
     view.isRichText = true
-    view.allowsUndo = true
+    view.allowsUndo = false
     view.drawsBackground = false
     view.textContainerInset = .zero
     view.textContainer?.lineFragmentPadding = 0
@@ -36,6 +36,10 @@ struct TextBlockView: NSViewRepresentable {
     view.onDidMoveToWindow = { [weak coordinator = context.coordinator, weak view] in
       guard let view else { return }
       coordinator?.applyPendingFocus(to: view)
+    }
+    view.onSelectAll = { [weak coordinator = context.coordinator, weak view] in
+      guard let view else { return false }
+      return coordinator?.handleSelectAll(in: view) ?? false
     }
     return view
   }
@@ -214,9 +218,24 @@ extension TextBlockView {
       case "u":
         vm.toggleMark(\.underline)
         return true
+      case "z":
+        vm.undo()
+        return true
+      case "Z":
+        vm.redo()
+        return true
       default:
         return false
       }
+    }
+
+    func handleSelectAll(in view: BlockNSTextView) -> Bool {
+      let selected = view.selectedRange()
+      let full = NSRange(location: 0, length: (view.string as NSString).length)
+      guard selected == full else { return false }
+
+      vm.selectAllBlocks()
+      return true
     }
   }
 }

@@ -4,10 +4,16 @@ final class BlockNSTextView: NSTextView {
   var onKeyCommand: ((String) -> Bool)?
   var onPasteImage: (() -> Bool)?
   var onDidMoveToWindow: (() -> Void)?
+  var onSelectAll: (() -> Bool)?
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     onDidMoveToWindow?()
+  }
+
+  override func selectAll(_ sender: Any?) {
+    if onSelectAll?() == true { return }
+    super.selectAll(sender)
   }
 
   override var intrinsicContentSize: NSSize {
@@ -29,7 +35,7 @@ final class BlockNSTextView: NSTextView {
 
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
     let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-    if flags == .command,
+    if flags == .command || flags == [.command, .shift],
        let characters = event.charactersIgnoringModifiers,
        onKeyCommand?(characters) == true {
       return true

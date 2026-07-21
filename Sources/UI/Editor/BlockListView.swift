@@ -22,6 +22,11 @@ struct BlockListView: View {
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
       }
+      .background {
+        if vm.isAllSelected {
+          AllSelectionCatcherView(vm: vm)
+        }
+      }
       .onChange(of: vm.blockSelectionID) { _, id in
         if let id { focusedBlock = id }
       }

@@ -16,6 +16,9 @@ final class EditorViewModel {
   let store: DraftStore
   let macro: MacroRunner
   private let autosave = AutosaveScheduler()
+  private var undoStack: [EditorState] = []
+  private var redoStack: [EditorState] = []
+  private var lastTypingSnapshotAt: Date?
 
   init(draft: Draft, store: DraftStore, macro: MacroRunner) {
     self.draft = draft
@@ -35,7 +38,12 @@ extension EditorViewModel {
     switch state.selection {
     case .caret(let id, _): id
     case .block(let id): id
+    case .all: nil
     }
+  }
+
+  var isAllSelected: Bool {
+    state.selection == .all
   }
 
   var caretOffset: Int {
@@ -140,6 +148,30 @@ extension EditorViewModel {
     case next
   }
 
+  func selectAllBlocks() {
+    apply { $0.select(.all) }
+  }
+
+  func dismissAllSelection() {
+    guard isAllSelected, let first = state.blocks.first else { return }
+    apply {
+      if first.content.isText {
+        $0.select(.caret(blockID: first.id, offset: 0))
+      } else {
+        $0.select(.block(blockID: first.id))
+      }
+    }
+  }
+
+  func deleteAllBlocks() {
+    guard isAllSelected else { return }
+    apply { $0.backspace() }
+  }
+
+  func allMarkdown() -> String {
+    ScriptMdSerializer.serializeBody(state.blocks)
+  }
+
   enum DocumentEdge {
     case start
     case end
@@ -179,13 +211,41 @@ extension EditorViewModel {
 }
 
 extension EditorViewModel {
+  func undo() {
+    guard let snapshot = undoStack.popLast() else { return }
+    redoStack.append(state)
+    state = snapshot
+    lastTypingSnapshotAt = nil
+    focusEpoch += 1
+    scheduleSave()
+  }
+
+  func redo() {
+    guard let snapshot = redoStack.popLast() else { return }
+    undoStack.append(state)
+    state = snapshot
+    lastTypingSnapshotAt = nil
+    focusEpoch += 1
+    scheduleSave()
+  }
+}
+
+extension EditorViewModel {
   func syncText(of id: UUID, rich text: RichText) {
+    let previous = state
     state.updateText(of: id, rich: text)
+    if previous.blocks != state.blocks {
+      pushUndo(previous, coalesceTyping: true)
+    }
     scheduleSave()
   }
 
   func syncTitle(of id: UUID, text: String) {
+    let previous = state
     state.updateText(of: id, plain: text)
+    if previous.blocks != state.blocks {
+      pushUndo(previous, coalesceTyping: true)
+    }
     scheduleSave()
   }
 
@@ -329,9 +389,29 @@ extension EditorViewModel {
 
 private extension EditorViewModel {
   func apply(_ mutate: (inout EditorState) -> Void) {
+    let previous = state
     mutate(&state)
+    if previous.blocks != state.blocks {
+      pushUndo(previous)
+    }
     focusEpoch += 1
     scheduleSave()
+  }
+
+  func pushUndo(_ snapshot: EditorState, coalesceTyping: Bool = false) {
+    redoStack.removeAll()
+
+    let now = Date()
+    if coalesceTyping, let last = lastTypingSnapshotAt, now.timeIntervalSince(last) < 1.0 {
+      lastTypingSnapshotAt = now
+      return
+    }
+    lastTypingSnapshotAt = coalesceTyping ? now : nil
+
+    undoStack.append(snapshot)
+    if undoStack.count > 200 {
+      undoStack.removeFirst()
+    }
   }
 
   func scheduleSave() {

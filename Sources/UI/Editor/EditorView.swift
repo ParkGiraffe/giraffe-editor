@@ -58,6 +58,7 @@ struct EditorView: View {
       vm.dropImages(urls)
       return true
     }
+    .focusedSceneValue(\.editorVM, vm)
     .frame(minWidth: 720, minHeight: 480)
   }
 }

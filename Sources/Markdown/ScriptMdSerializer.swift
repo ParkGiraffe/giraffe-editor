@@ -13,6 +13,10 @@ enum ScriptMdSerializer {
 
     return sections.joined(separator: "\n\n") + "\n"
   }
+
+  static func serializeBody(_ blocks: [Block]) -> String {
+    blocks.map(serializeBlock).joined(separator: "\n\n")
+  }
 }
 
 private extension ScriptMdSerializer {

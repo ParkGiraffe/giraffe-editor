@@ -6,6 +6,15 @@ struct BlockRowView: View {
   var focus: FocusState<UUID?>.Binding
 
   var body: some View {
+    content
+      .background(
+        RoundedRectangle(cornerRadius: 4)
+          .fill(vm.isAllSelected ? Color.accentColor.opacity(0.15) : Color.clear)
+      )
+  }
+
+  @ViewBuilder
+  private var content: some View {
     switch block.content {
     case .paragraph:
       textBlock
@@ -80,8 +89,13 @@ private extension BlockRowView {
           vm.moveToDocumentEdge(.end)
           return .handled
         default:
-          return .ignored
+          break
         }
+        if press.characters.lowercased() == "a" {
+          vm.selectAllBlocks()
+          return .handled
+        }
+        return .ignored
       }
   }
 }
