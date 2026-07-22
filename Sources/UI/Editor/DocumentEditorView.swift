@@ -64,8 +64,8 @@ extension DocumentEditorView {
         from: vm.draft.document.blocks, draftFolder: vm.draft.folder
       )
       textView.textStorage?.setAttributedString(document)
-      textView.onKeyCommand = { [weak self] characters in
-        self?.handleKeyCommand(characters) ?? false
+      textView.onKeyCommand = { [weak self] keyCode in
+        self?.handleKeyCommand(keyCode) ?? false
       }
       textView.onPasteImage = { [weak self] in
         self?.pasteImageFromPasteboard() ?? false
@@ -97,7 +97,19 @@ extension DocumentEditorView {
       if !isTransforming {
         applyMarkdownShortcut(in: textView)
       }
+      normalizeTypingAttributes(of: textView)
       vm.syncBlocks(DocumentBridge.blocks(from: textView.attributedString()))
+    }
+
+    func textViewDidChangeSelection(_ notification: Notification) {
+      guard let textView = notification.object as? DocumentTextView else { return }
+      normalizeTypingAttributes(of: textView)
+    }
+
+    // 어떤 경로로든 typingAttributes가 앱 서식을 잃으면 본문 15pt로 되돌린다.
+    private func normalizeTypingAttributes(of textView: DocumentTextView) {
+      guard textView.typingAttributes[.giraffeBlockKind] == nil else { return }
+      textView.typingAttributes = DocumentBridge.bodyAttributes(marks: .none)
     }
 
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -261,21 +273,22 @@ private extension DocumentEditorView.Coordinator {
     return true
   }
 
-  func handleKeyCommand(_ characters: String) -> Bool {
-    switch characters {
-    case "1":
+  // 물리 키코드로 판별한다. 문자 기반은 한글 입력기에서 cmd+B가 "ㅠ"로 와서 죽는다.
+  func handleKeyCommand(_ keyCode: UInt16) -> Bool {
+    switch keyCode {
+    case 18:  // 1
       toggleKind(.sessionTitle)
       return true
-    case "2":
+    case 19:  // 2
       toggleKind(.subTitle)
       return true
-    case "b":
+    case 11:  // B
       toggleMark(\.bold)
       return true
-    case "i":
+    case 34:  // I
       toggleMark(\.italic)
       return true
-    case "u":
+    case 32:  // U
       toggleMark(\.underline)
       return true
     default:
@@ -469,6 +482,13 @@ private extension DocumentEditorView.Coordinator {
       return true
     }
     if let tiff = pasteboard.data(forType: .tiff),
+       let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+      insertPhotoData(png)
+      return true
+    }
+    if let images = pasteboard.readObjects(forClasses: [NSImage.self], options: nil) as? [NSImage],
+       let image = images.first,
+       let tiff = image.tiffRepresentation,
        let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
       insertPhotoData(png)
       return true

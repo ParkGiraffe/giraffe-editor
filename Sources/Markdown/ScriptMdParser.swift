@@ -43,38 +43,69 @@ private extension ScriptMdParser {
     return String(first.dropFirst(2))
   }
 
+  // 빈 줄 해석: 문단과 문단 사이의 빈 줄 K개는 빈 문단 K개(작성자가 벌린 간격).
+  // 제목/구분선/사진 경계나 문서 시작·끝의 빈 줄은 첫 한 줄이 구분자라 K-1개.
+  // 이 규칙으로 기존 /blog 초안이 바이트 단위로 왕복된다.
   static func parseBlocks(_ lines: inout ArraySlice<String>) -> [Block] {
     var blocks: [Block] = []
+    var blankRun = 0
+    var prevWasParagraph = false
+
+    func emitEmpties(nextIsParagraph: Bool) {
+      guard blankRun > 0 else { return }
+      let count = (prevWasParagraph && nextIsParagraph) ? blankRun : blankRun - 1
+      for _ in 0..<max(count, 0) {
+        blocks.append(.paragraph(.empty))
+      }
+      blankRun = 0
+    }
 
     while let line = lines.first {
       lines = lines.dropFirst()
 
-      if line.isEmpty {
-        continue
-      } else if line == "\\" {
-        blocks.append(.paragraph(.empty))
+      if line.isEmpty || line == "\\" {
+        blankRun += 1
       } else if line == "---" {
+        emitEmpties(nextIsParagraph: false)
         blocks.append(.divider())
+        prevWasParagraph = false
       } else if line.hasPrefix("## ") {
+        emitEmpties(nextIsParagraph: false)
         blocks.append(.sessionTitle(String(line.dropFirst(3))))
+        prevWasParagraph = false
       } else if let photo = parsePhotoLine(line) {
+        emitEmpties(nextIsParagraph: false)
         blocks.append(photo)
+        prevWasParagraph = false
       } else if let subTitle = parseSubTitleLine(line) {
+        emitEmpties(nextIsParagraph: false)
         blocks.append(.subTitle(subTitle))
+        prevWasParagraph = false
       } else {
-        blocks.append(.paragraph(parseParagraph(startingWith: line, lines: &lines)))
+        emitEmpties(nextIsParagraph: true)
+        for text in paragraphGroupLines(startingWith: line, lines: &lines) {
+          blocks.append(.paragraph(InlineMarkCodec.parse(text)))
+        }
+        prevWasParagraph = true
       }
     }
+
+    emitEmpties(nextIsParagraph: false)
     return blocks
   }
 
-  static func parseParagraph(startingWith first: String, lines: inout ArraySlice<String>) -> RichText {
-    var text = first
-    while text.hasSuffix("\\"), let next = lines.first, !next.isEmpty {
+  // 줄 끝 백슬래시 = 다음 줄과 딱 붙는 이어짐. 각 줄이 별도 문단 블록이 된다.
+  static func paragraphGroupLines(startingWith first: String, lines: inout ArraySlice<String>) -> [String] {
+    var group: [String] = []
+    var current = first
+
+    while current.hasSuffix("\\"), let next = lines.first, !next.isEmpty, next != "\\" {
+      group.append(String(current.dropLast()))
       lines = lines.dropFirst()
-      text = String(text.dropLast()) + "\n" + next
+      current = next
     }
-    return InlineMarkCodec.parse(text)
+    group.append(current)
+    return group
   }
 
   static func parsePhotoLine(_ line: String) -> Block? {

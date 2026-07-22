@@ -26,22 +26,36 @@ struct ScriptMdTests {
   func readsBlockKinds() {
     let document = ScriptMdParser.parse(SampleDrafts.bugDiary)
 
-    #expect(document.blocks.count == 10)
+    #expect(document.blocks.count == 14)
     #expect(document.blocks[0].content == .subTitle("버그 발생일 : 2025년 10월 21일"))
     #expect(document.blocks[1].content == .divider)
     #expect(document.blocks[2].content == .sessionTitle("발생 경로"))
-    #expect(document.blocks[4].content == .paragraph(RichText(plain: "[[CODE-1]]")))
-    #expect(document.blocks[5].content == .photo(alt: "", rel: "images/01.png"))
-    #expect(document.blocks[8].content == .subTitle("Media3 공식문서 링크 : https://developer.android.com/media/media3?hl=ko"))
+    #expect(document.blocks[4].content == .paragraph(.empty))
+    #expect(document.blocks[5].content == .paragraph(RichText(plain: "[[CODE-1]]")))
+    #expect(document.blocks[6].content == .photo(alt: "", rel: "images/01.png"))
+    #expect(document.blocks[12].content == .subTitle("Media3 공식문서 링크 : https://developer.android.com/media/media3?hl=ko"))
   }
 
-  @Test("백슬래시 줄바꿈은 한 문단으로 합쳐진다")
-  func joinsBackslashLines() {
+  @Test("백슬래시로 이어진 줄들은 딱 붙는 문단 블록들이 된다")
+  func splitsBackslashGroupIntoAdjacentParagraphs() {
     let document = ScriptMdParser.parse(SampleDrafts.bugDiary)
-    let joined = document.blocks[7].content.plainText
 
-    #expect(joined.hasPrefix("안드로이드 Media3"))
-    #expect(joined.components(separatedBy: "\n").count == 4)
+    #expect(document.blocks[8].content.plainText.hasPrefix("안드로이드 Media3"))
+    #expect(document.blocks[11].content.plainText == "onTracksSelected not implemented 예외가 난 것입니다.")
+  }
+
+  @Test("엔터 한 번으로 붙인 문단들은 백슬래시로 이어져 저장된다")
+  func adjacentParagraphsJoinWithBackslash() {
+    let blocks: [Block] = [
+      .paragraph(RichText(plain: "위")),
+      .paragraph(RichText(plain: "아래")),
+    ]
+
+    let markdown = ScriptMdSerializer.serializeBody(blocks)
+    #expect(markdown == "위\\\n아래")
+
+    let restored = ScriptMdParser.parseBody(markdown)
+    #expect(restored.map(\.content) == blocks.map(\.content))
   }
 
   @Test("전체가 굵은 한 줄은 소제목으로 읽힌다")
@@ -58,6 +72,7 @@ struct ScriptMdTests {
 
     #expect(document.blocks.map(\.content) == [
       .paragraph(RichText(plain: "### 소소제목")),
+      .paragraph(.empty),
       .paragraph(RichText(plain: "> 인용")),
     ])
     #expect(ScriptMdSerializer.serialize(document) == raw)
@@ -83,7 +98,7 @@ struct ScriptMdTests {
     ])
   }
 
-  @Test("엔터로 만든 빈 문단은 백슬래시 줄로 저장되고 되살아난다")
+  @Test("빈 문단 수만큼 빈 줄이 저장되고 되살아난다")
   func emptyParagraphsRoundTrip() {
     let blocks: [Block] = [
       .paragraph(RichText(plain: "위")),
@@ -93,9 +108,22 @@ struct ScriptMdTests {
     ]
 
     let markdown = ScriptMdSerializer.serializeBody(blocks)
-    #expect(markdown == "위\n\n\\\n\n\\\n\n아래")
+    #expect(markdown == "위\n\n\n아래")
 
     let restored = ScriptMdParser.parseBody(markdown)
     #expect(restored.map(\.content) == blocks.map(\.content))
+  }
+
+  @Test("어제 형식의 백슬래시 빈 줄도 빈 문단으로 읽힌다")
+  func legacyBackslashBlankStillParses() {
+    let restored = ScriptMdParser.parseBody("위\n\n\\\n\n아래\n")
+
+    #expect(restored.map(\.content) == [
+      .paragraph(RichText(plain: "위")),
+      .paragraph(.empty),
+      .paragraph(.empty),
+      .paragraph(.empty),
+      .paragraph(RichText(plain: "아래")),
+    ])
   }
 }
